@@ -20,6 +20,10 @@ final class BreakOverlayController {
         // Don't stack overlays if one is already up.
         guard !isShowing else { return }
 
+        if reminder.isSoundEnabled {
+            Chime.play()
+        }
+
         for screen in NSScreen.screens {
             let window = BreakOverlayWindow(screen: screen)
             let root = BreakOverlayView(reminder: reminder) { [weak self] in
@@ -47,9 +51,22 @@ final class BreakOverlayController {
     func dismiss() {
         safetyTimeout?.cancel()
         safetyTimeout = nil
-        for window in windows {
-            window.orderOut(nil)
-        }
+        let closing = windows
         windows.removeAll()
+        guard !closing.isEmpty else { return }
+
+        // Restrained fade-out, then remove the windows.
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = GlassTokens.fade
+            for window in closing {
+                window.animator().alphaValue = 0
+            }
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(GlassTokens.fade))
+            for window in closing {
+                window.orderOut(nil)
+            }
+        }
     }
 }
