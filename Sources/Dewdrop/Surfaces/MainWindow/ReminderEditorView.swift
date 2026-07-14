@@ -1,11 +1,17 @@
 import SwiftUI
 
-/// Editor for a single reminder. Binds directly into `AppState.settings`, so
-/// edits persist and reschedule automatically.
+/// Editor for a single reminder, resolved by `id` (never by array position).
+///
+/// Positional indexing is unsafe here: deleting a reminder shrinks the array,
+/// and any binding still holding a stale index would read out of bounds and
+/// crash. Every control instead looks the reminder up by id on each access and
+/// guards against it being gone.
 struct ReminderEditorView: View {
     @Environment(AppState.self) private var appState
     let id: Reminder.ID
-    let index: Int
+    /// Called when the user deletes this reminder, so the parent can navigate
+    /// away before the reminder disappears.
+    let onDelete: () -> Void
 
     /// Curated SF Symbols so custom reminders stay visually distinct without
     /// risking invalid symbol names.
@@ -16,57 +22,58 @@ struct ReminderEditorView: View {
     ]
 
     var body: some View {
-        @Bindable var state = appState
-        let reminder = state.settings.reminders[index]
-
-        Form {
-            Section {
-                Toggle("Enabled", isOn: $state.settings.reminders[index].isEnabled)
-            }
-
-            Section("Content") {
-                Picker("Icon", selection: $state.settings.reminders[index].systemImage) {
-                    ForEach(Self.iconChoices, id: \.self) { name in
-                        Image(systemName: name).tag(name)
-                    }
-                }
-                TextField("Title", text: $state.settings.reminders[index].title)
-                    .multilineTextAlignment(.trailing)
-                TextField("Message", text: $state.settings.reminders[index].message, axis: .vertical)
-                    .multilineTextAlignment(.trailing)
-                    .lineLimit(2...4)
-            }
-
-            Section("Schedule") {
-                intervalRow
-            }
-
-            Section("When it fires") {
-                Picker("Style", selection: $state.settings.reminders[index].interruption) {
-                    ForEach(InterruptionStyle.allCases) { style in
-                        Text(style.label).tag(style)
-                    }
-                }
-                .pickerStyle(.segmented)
-
-                if reminder.interruption == .enforced && state.settings.neverFullScreen {
-                    Label("“Never full-screen” is on, so this will show as a gentle nudge.",
-                          systemImage: "info.circle")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                }
-
-                Toggle("Play sound", isOn: $state.settings.reminders[index].isSoundEnabled)
-            }
-
-            Section {
-                Button("Delete Reminder", role: .destructive) {
-                    appState.removeReminder(id)
-                }
-                .frame(maxWidth: .infinity, alignment: .center)
-            }
+        guard let reminder = appState.settings.reminders.first(where: { $0.id == id }) else {
+            return AnyView(ContentUnavailableView("Reminder removed", systemImage: "bell.slash"))
         }
-        .formStyle(.grouped)
+
+        return AnyView(
+            Form {
+                Section {
+                    Toggle("Enabled", isOn: binding(\.isEnabled, default: false))
+                }
+
+                Section("Content") {
+                    Picker("Icon", selection: binding(\.systemImage, default: "bell.fill")) {
+                        ForEach(Self.iconChoices, id: \.self) { name in
+                            Image(systemName: name).tag(name)
+                        }
+                    }
+                    TextField("Title", text: binding(\.title, default: ""))
+                        .multilineTextAlignment(.trailing)
+                    TextField("Message", text: binding(\.message, default: ""), axis: .vertical)
+                        .multilineTextAlignment(.trailing)
+                        .lineLimit(2...4)
+                }
+
+                Section("Schedule") {
+                    intervalRow
+                }
+
+                Section("When it fires") {
+                    Picker("Style", selection: binding(\.interruption, default: .gentle)) {
+                        ForEach(InterruptionStyle.allCases) { style in
+                            Text(style.label).tag(style)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+
+                    if reminder.interruption == .enforced && appState.settings.neverFullScreen {
+                        Label("“Never full-screen” is on, so this will show as a gentle nudge.",
+                              systemImage: "info.circle")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Toggle("Play sound", isOn: binding(\.isSoundEnabled, default: true))
+                }
+
+                Section {
+                    Button("Delete Reminder", role: .destructive, action: onDelete)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                }
+            }
+            .formStyle(.grouped)
+        )
     }
 
     /// "Remind every  [H] h  [M] m" — direct entry plus steppers, right-aligned.
@@ -92,16 +99,28 @@ struct ReminderEditorView: View {
         }
     }
 
-    // MARK: - Interval bindings (seconds <-> hours/minutes, clamped)
+    // MARK: - Bounds-safe, id-based bindings
+
+    /// A two-way binding to a reminder property that resolves by id on every
+    /// access, so it can never touch a stale array index.
+    private func binding<Value>(_ keyPath: WritableKeyPath<Reminder, Value>,
+                                default def: Value) -> Binding<Value> {
+        Binding(
+            get: { appState.settings.reminders.first(where: { $0.id == id })?[keyPath: keyPath] ?? def },
+            set: { newValue in
+                guard let index = appState.settings.reminders.firstIndex(where: { $0.id == id }) else { return }
+                appState.settings.reminders[index][keyPath: keyPath] = newValue
+            }
+        )
+    }
 
     private var totalSeconds: TimeInterval {
-        appState.settings.reminders[index].interval
+        appState.settings.reminders.first(where: { $0.id == id })?.interval ?? Reminder.minimumInterval
     }
 
     private func setInterval(hours: Int, minutes: Int) {
-        let clampedHours = min(23, max(0, hours))
-        let clampedMinutes = min(59, max(0, minutes))
-        let seconds = TimeInterval(clampedHours * 3600 + clampedMinutes * 60)
+        let seconds = TimeInterval(min(23, max(0, hours)) * 3600 + min(59, max(0, minutes)) * 60)
+        guard let index = appState.settings.reminders.firstIndex(where: { $0.id == id }) else { return }
         appState.settings.reminders[index].interval = max(Reminder.minimumInterval, seconds)
     }
 

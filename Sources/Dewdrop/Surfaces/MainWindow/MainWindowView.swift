@@ -58,9 +58,14 @@ struct MainWindowView: View {
     private var detail: some View {
         switch selection {
         case .reminder(let id):
-            if let index = appState.settings.reminders.firstIndex(where: { $0.id == id }) {
-                ReminderEditorView(id: id, index: index)
-                    .id(id) // reset editor state when switching reminders
+            if appState.settings.reminders.contains(where: { $0.id == id }) {
+                ReminderEditorView(id: id) {
+                    // Navigate away first, then delete, so no view is left
+                    // bound to a reminder that's about to disappear.
+                    selection = .general
+                    appState.removeReminder(id)
+                }
+                .id(id) // reset editor state when switching reminders
             } else {
                 ContentUnavailableView("Reminder removed", systemImage: "bell.slash")
             }
