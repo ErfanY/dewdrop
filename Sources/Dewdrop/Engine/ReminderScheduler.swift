@@ -15,11 +15,18 @@ import Foundation
 final class ReminderScheduler {
     /// Supplies the current settings on demand.
     private let settingsProvider: () -> Settings
-    /// Returns true when firing is currently allowed (not paused/idle/etc.).
+    /// Returns true when firing is currently allowed (not paused/snoozed/etc.).
     /// The engine stays agnostic about *why* it might be gated.
     private let fireGate: () -> Bool
+    /// Current user-idle seconds (keyboard/mouse inactivity).
+    private let idleProvider: () -> TimeInterval
     private let presenter: ReminderPresenter
     private let now: () -> Date
+
+    /// Idle beyond this many seconds means "away": reminders don't fire, and
+    /// any that come due are silently re-armed so time away counts toward the
+    /// next break.
+    var awayThreshold: TimeInterval = 90
 
     private var nextFire: [ReminderKind: Date] = [:]
     private var loop: Task<Void, Never>?
@@ -33,10 +40,12 @@ final class ReminderScheduler {
 
     init(settingsProvider: @escaping () -> Settings,
          fireGate: @escaping () -> Bool,
+         idleProvider: @escaping () -> TimeInterval = { 0 },
          presenter: ReminderPresenter,
          now: @escaping () -> Date = { Date() }) {
         self.settingsProvider = settingsProvider
         self.fireGate = fireGate
+        self.idleProvider = idleProvider
         self.presenter = presenter
         self.now = now
     }
@@ -89,10 +98,23 @@ final class ReminderScheduler {
         onSchedule?(nextFireDates)
     }
 
+    /// Push every reminder's next fire out to at least `date` (used for a
+    /// global snooze so nothing fires during the quiet window).
+    func deferAll(until date: Date) {
+        for kind in nextFire.keys {
+            if let existing = nextFire[kind], existing < date {
+                nextFire[kind] = date
+                nextFireDates[kind] = date
+            }
+        }
+        onSchedule?(nextFireDates)
+    }
+
     private func tick() {
         guard fireGate() else { return }
         let settings = settingsProvider()
         let current = now()
+        let away = idleProvider() >= awayThreshold
 
         for reminder in settings.reminders where reminder.isEnabled {
             guard let due = nextFire[reminder.kind] else {
@@ -100,9 +122,15 @@ final class ReminderScheduler {
                 continue
             }
             if current >= due {
-                let style = reminder.effectiveStyle(neverFullScreen: settings.neverFullScreen)
-                presenter.present(reminder, style: style)
-                arm(reminder.kind, interval: reminder.interval)
+                if away {
+                    // User is away: credit the time and re-arm without firing,
+                    // so they aren't nagged the moment they return.
+                    arm(reminder.kind, interval: reminder.interval)
+                } else {
+                    let style = reminder.effectiveStyle(neverFullScreen: settings.neverFullScreen)
+                    presenter.present(reminder, style: style)
+                    arm(reminder.kind, interval: reminder.interval)
+                }
             }
         }
     }
