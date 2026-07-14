@@ -37,7 +37,8 @@ bundle: release
 	@mkdir -p "$(APP_BUNDLE)/Contents/Resources"
 	@cp "$(RELEASE_BIN)" "$(APP_BUNDLE)/Contents/MacOS/$(APP_NAME)"
 	@cp "$(INFO_PLIST)" "$(APP_BUNDLE)/Contents/Info.plist"
-	@echo "Bundled $(APP_BUNDLE)"
+	@codesign --force --sign - --identifier "$(BUNDLE_ID)" "$(APP_BUNDLE)"
+	@echo "Bundled and ad-hoc signed $(APP_BUNDLE)"
 
 ## run: build the .app bundle and launch it (menu-bar app behaves correctly)
 run: bundle
