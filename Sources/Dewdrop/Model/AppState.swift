@@ -29,6 +29,9 @@ final class AppState {
     /// Mirror of the scheduler's next-fire clock, for countdown display.
     private(set) var nextFireDates: [ReminderKind: Date] = [:]
 
+    /// Set by the app to present the main configuration window.
+    @ObservationIgnored var showMainWindow: (() -> Void)?
+
     @ObservationIgnored private let store: SettingsStore
     @ObservationIgnored private let presenter: ReminderPresenter
     @ObservationIgnored private let notifier = NotificationService()

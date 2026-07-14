@@ -7,7 +7,6 @@ import SwiftUI
 /// plus open window and quit. Full editing lives in the main configuration
 /// window.
 struct MenuBarContentView: View {
-    @Environment(\.openWindow) private var openWindow
     @Environment(AppState.self) private var appState
 
     private var isQuieted: Bool {
@@ -37,7 +36,7 @@ struct MenuBarContentView: View {
             Divider()
 
             Button {
-                openWindow(id: WindowID.main)
+                appState.showMainWindow?()
             } label: {
                 Label("Open Dewdrop", systemImage: "gearshape")
             }

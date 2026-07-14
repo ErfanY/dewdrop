@@ -50,7 +50,6 @@ struct ReminderEditorView: View {
             }
         }
         .formStyle(.grouped)
-        .navigationTitle(reminder.title.isEmpty ? reminder.kind.defaultTitle : reminder.title)
     }
 
     /// Bridges the seconds-based interval to a minutes Stepper.
