@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// Placeholder main configuration window.
+/// Main configuration window.
 ///
-/// Scaffold only: demonstrates the Liquid Glass material on a floating control
-/// element above clean content. The real configuration UI (per-reminder
-/// content, cadence, interruption model, sound, system behavior) is built in a
-/// later step.
+/// Shell stage: demonstrates the Liquid Glass discipline — a clean, legible
+/// content layer with glass reserved for the floating control chrome. The real
+/// configuration UI (per-reminder content, cadence, interruption model, sound,
+/// system behavior) is built out in a later step.
 struct MainWindowView: View {
     var body: some View {
         ZStack {
