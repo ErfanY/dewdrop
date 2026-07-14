@@ -4,7 +4,7 @@ import Foundation
 ///
 /// Deliberately simple and offline: no network, no analytics, no history.
 struct SettingsStore {
-    private let key = "dewdrop.settings.v1"
+    private let key = "dewdrop.settings.v2"
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {

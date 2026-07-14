@@ -2,11 +2,11 @@ import Foundation
 
 /// Drives when reminders fire.
 ///
-/// Keeps a per-kind "next fire" clock and, on each tick, fires any reminder
-/// whose time has arrived — subject to a gate the owner supplies (used later
-/// for pause / idle / snooze). Firing resolves the effective interruption
-/// style (applying the global never-full-screen override) and hands it to the
-/// presenter.
+/// Keeps a per-reminder "next fire" clock (keyed by reminder id) and, on each
+/// tick, fires any reminder whose time has arrived — subject to a gate the
+/// owner supplies (used for pause / idle / snooze). Firing resolves the
+/// effective interruption style (applying the global never-full-screen
+/// override) and hands it to the presenter.
 ///
 /// Tick granularity is 1s, which is plenty for minute-scale cadences and keeps
 /// the popover countdowns fresh. The loop is a cancellable main-actor `Task`
@@ -28,15 +28,15 @@ final class ReminderScheduler {
     /// next break.
     var awayThreshold: TimeInterval = 90
 
-    private var nextFire: [ReminderKind: Date] = [:]
+    private var nextFire: [Reminder.ID: Date] = [:]
     private var loop: Task<Void, Never>?
 
     /// Exposed so surfaces (popover) can show "next reminder in …".
-    private(set) var nextFireDates: [ReminderKind: Date] = [:]
+    private(set) var nextFireDates: [Reminder.ID: Date] = [:]
 
     /// Invoked whenever the schedule changes (arm / reschedule), so the owner
     /// can mirror it into observable state for the UI.
-    var onSchedule: (([ReminderKind: Date]) -> Void)?
+    var onSchedule: (([Reminder.ID: Date]) -> Void)?
 
     init(settingsProvider: @escaping () -> Settings,
          fireGate: @escaping () -> Bool,
@@ -66,22 +66,22 @@ final class ReminderScheduler {
         loop = nil
     }
 
-    /// Recompute every reminder's next fire from now. Call when settings change
-    /// materially (interval edits, enable/disable).
+    /// Recompute every reminder's next fire from now. Removed reminders drop out
+    /// automatically; call when settings change materially.
     func rescheduleAll() {
         let settings = settingsProvider()
         let base = now()
-        var updated: [ReminderKind: Date] = [:]
+        var updated: [Reminder.ID: Date] = [:]
         for reminder in settings.reminders where reminder.isEnabled {
-            // Preserve an existing schedule if the interval is unchanged so a
+            // Preserve an existing schedule if it still fits the interval so a
             // settings save doesn't reset a running countdown; otherwise arm
             // fresh from now.
-            if let existing = nextFire[reminder.kind],
+            if let existing = nextFire[reminder.id],
                existing > base,
                existing.timeIntervalSince(base) <= reminder.interval {
-                updated[reminder.kind] = existing
+                updated[reminder.id] = existing
             } else {
-                updated[reminder.kind] = base.addingTimeInterval(reminder.interval)
+                updated[reminder.id] = base.addingTimeInterval(reminder.interval)
             }
         }
         nextFire = updated
@@ -89,22 +89,22 @@ final class ReminderScheduler {
         onSchedule?(nextFireDates)
     }
 
-    /// Push a reminder's next fire out by its full interval from now (used
-    /// after it fires, and can be reused for snooze).
-    func arm(_ kind: ReminderKind, interval: TimeInterval) {
+    /// Push a reminder's next fire out by a duration from now (used after it
+    /// fires, and for per-reminder snooze).
+    func arm(_ id: Reminder.ID, interval: TimeInterval) {
         let next = now().addingTimeInterval(interval)
-        nextFire[kind] = next
-        nextFireDates[kind] = next
+        nextFire[id] = next
+        nextFireDates[id] = next
         onSchedule?(nextFireDates)
     }
 
     /// Push every reminder's next fire out to at least `date` (used for a
     /// global snooze so nothing fires during the quiet window).
     func deferAll(until date: Date) {
-        for kind in nextFire.keys {
-            if let existing = nextFire[kind], existing < date {
-                nextFire[kind] = date
-                nextFireDates[kind] = date
+        for id in nextFire.keys {
+            if let existing = nextFire[id], existing < date {
+                nextFire[id] = date
+                nextFireDates[id] = date
             }
         }
         onSchedule?(nextFireDates)
@@ -117,19 +117,19 @@ final class ReminderScheduler {
         let away = idleProvider() >= awayThreshold
 
         for reminder in settings.reminders where reminder.isEnabled {
-            guard let due = nextFire[reminder.kind] else {
-                arm(reminder.kind, interval: reminder.interval)
+            guard let due = nextFire[reminder.id] else {
+                arm(reminder.id, interval: reminder.interval)
                 continue
             }
             if current >= due {
                 if away {
                     // User is away: credit the time and re-arm without firing,
                     // so they aren't nagged the moment they return.
-                    arm(reminder.kind, interval: reminder.interval)
+                    arm(reminder.id, interval: reminder.interval)
                 } else {
                     let style = reminder.effectiveStyle(neverFullScreen: settings.neverFullScreen)
                     presenter.present(reminder, style: style)
-                    arm(reminder.kind, interval: reminder.interval)
+                    arm(reminder.id, interval: reminder.interval)
                 }
             }
         }

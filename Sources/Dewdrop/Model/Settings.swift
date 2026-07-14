@@ -3,6 +3,7 @@ import Foundation
 /// The full persisted configuration. Local only — never leaves the machine,
 /// no activity tracking.
 struct Settings: Codable, Sendable, Equatable {
+    /// Ordered list of reminders (built-in and user-added).
     var reminders: [Reminder]
 
     /// Global override: when true, every `enforced` reminder degrades to a
@@ -14,27 +15,19 @@ struct Settings: Codable, Sendable, Equatable {
         self.neverFullScreen = neverFullScreen
     }
 
-    /// Out-of-the-box configuration: one reminder per kind with placeholder
-    /// content and sensible default cadence/interruption.
+    /// Out-of-the-box configuration: one reminder per built-in preset.
     static var `default`: Settings {
-        Settings(reminders: ReminderKind.allCases.map(Reminder.makeDefault))
+        Settings(reminders: ReminderKind.allCases.map(Reminder.make(from:)))
     }
 
-    /// Convenience accessor by kind.
-    func reminder(_ kind: ReminderKind) -> Reminder? {
-        reminders.first { $0.kind == kind }
+    func reminder(_ id: Reminder.ID) -> Reminder? {
+        reminders.first { $0.id == id }
     }
 
-    /// Backfill any kinds missing from a decoded payload (forward-compat if we
-    /// add reminder kinds later).
+    /// Clamp any out-of-range values from a decoded payload.
     mutating func normalize() {
-        for kind in ReminderKind.allCases where reminder(kind) == nil {
-            reminders.append(.makeDefault(kind))
-        }
-        // Keep a stable order matching ReminderKind.allCases.
-        reminders.sort { a, b in
-            let order = ReminderKind.allCases
-            return order.firstIndex(of: a.kind)! < order.firstIndex(of: b.kind)!
+        for index in reminders.indices where reminders[index].interval < Reminder.minimumInterval {
+            reminders[index].interval = Reminder.minimumInterval
         }
     }
 }

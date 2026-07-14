@@ -18,34 +18,42 @@ enum InterruptionStyle: String, Codable, CaseIterable, Sendable, Identifiable {
     }
 }
 
-/// A single configurable reminder. Content and cadence are user-editable; the
-/// values start from `ReminderKind` placeholder defaults.
+/// A single configurable reminder.
+///
+/// Reminders are identified by a stable `UUID` so the user can add, remove, and
+/// reorder as many as they like — not limited to the three built-in kinds. The
+/// icon, content, cadence, and behavior are all stored on the reminder itself.
 struct Reminder: Identifiable, Codable, Sendable, Equatable {
-    var kind: ReminderKind
+    let id: UUID
+    var title: String
+    var message: String
+    /// SF Symbol name shown in lists and the overlay.
+    var systemImage: String
     var isEnabled: Bool
-    /// Cadence in seconds.
+    /// Cadence in seconds. Never below `minimumInterval`.
     var interval: TimeInterval
     var interruption: InterruptionStyle
     var isSoundEnabled: Bool
-    var title: String
-    var message: String
 
-    var id: ReminderKind { kind }
+    /// Cadence floor: reminders must fire less often than once a minute.
+    static let minimumInterval: TimeInterval = 60
 
-    init(kind: ReminderKind,
+    init(id: UUID = UUID(),
+         title: String,
+         message: String,
+         systemImage: String,
          isEnabled: Bool = true,
-         interval: TimeInterval? = nil,
+         interval: TimeInterval,
          interruption: InterruptionStyle = .gentle,
-         isSoundEnabled: Bool = true,
-         title: String? = nil,
-         message: String? = nil) {
-        self.kind = kind
+         isSoundEnabled: Bool = true) {
+        self.id = id
+        self.title = title
+        self.message = message
+        self.systemImage = systemImage
         self.isEnabled = isEnabled
-        self.interval = interval ?? kind.defaultInterval
+        self.interval = max(Self.minimumInterval, interval)
         self.interruption = interruption
         self.isSoundEnabled = isSoundEnabled
-        self.title = title ?? kind.defaultTitle
-        self.message = message ?? kind.defaultMessage
     }
 
     /// The style actually used when firing, after applying the global
@@ -58,9 +66,27 @@ struct Reminder: Identifiable, Codable, Sendable, Equatable {
         return interruption
     }
 
-    static func makeDefault(_ kind: ReminderKind) -> Reminder {
-        // Stand is the one that benefits most from actually getting you up, so
-        // it defaults to enforced; the others start gentle. All user-editable.
-        Reminder(kind: kind, interruption: kind == .stand ? .enforced : .gentle)
+    /// Build a reminder from one of the built-in presets.
+    static func make(from kind: ReminderKind) -> Reminder {
+        Reminder(
+            title: kind.defaultTitle,
+            message: kind.defaultMessage,
+            systemImage: kind.systemImage,
+            interval: kind.defaultInterval,
+            // Stand benefits most from actually getting you up, so it defaults
+            // to enforced; the others start gentle. All user-editable.
+            interruption: kind == .stand ? .enforced : .gentle
+        )
+    }
+
+    /// A blank reminder for the "add" flow.
+    static func makeCustom() -> Reminder {
+        Reminder(
+            title: "New reminder",
+            message: "",
+            systemImage: "bell.fill",
+            interval: 30 * 60,
+            interruption: .gentle
+        )
     }
 }

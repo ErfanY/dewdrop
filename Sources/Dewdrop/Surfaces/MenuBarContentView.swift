@@ -24,7 +24,7 @@ struct MenuBarContentView: View {
             VStack(spacing: 10) {
                 ForEach(appState.settings.reminders) { reminder in
                     ReminderRow(reminder: reminder,
-                                nextFire: appState.nextFireDate(for: reminder.kind),
+                                nextFire: appState.nextFireDate(for: reminder.id),
                                 quieted: isQuieted)
                 }
             }
@@ -111,7 +111,7 @@ private struct ReminderRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: reminder.kind.systemImage)
+            Image(systemName: reminder.systemImage)
                 .frame(width: 20)
                 .foregroundStyle(reminder.isEnabled && !quieted ? .primary : .secondary)
 
@@ -128,7 +128,7 @@ private struct ReminderRow: View {
 
             Toggle("", isOn: Binding(
                 get: { reminder.isEnabled },
-                set: { appState.setEnabled(reminder.kind, $0) }
+                set: { appState.setEnabled(reminder.id, $0) }
             ))
             .labelsHidden()
         }

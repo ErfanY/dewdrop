@@ -23,7 +23,7 @@ final class NotificationService {
     func post(_ reminder: Reminder) {
         guard isBundled else {
             let stamp = ISO8601DateFormatter().string(from: Date())
-            print("[\(stamp)] gentle \(reminder.kind.rawValue): \(reminder.title)")
+            print("[\(stamp)] gentle: \(reminder.title)")
             return
         }
 
@@ -35,7 +35,7 @@ final class NotificationService {
         }
 
         let request = UNNotificationRequest(
-            identifier: "dewdrop.\(reminder.kind.rawValue).\(UUID().uuidString)",
+            identifier: "dewdrop.\(reminder.id.uuidString)",
             content: content,
             trigger: nil // deliver immediately
         )

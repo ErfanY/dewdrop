@@ -40,7 +40,7 @@ final class SystemPresenter: ReminderPresenter {
             onGentle(reminder)
         } else {
             let stamp = ISO8601DateFormatter().string(from: Date())
-            print("[\(stamp)] gentle \(reminder.kind.rawValue): \(reminder.title)")
+            print("[\(stamp)] gentle: \(reminder.title)")
         }
     }
 }

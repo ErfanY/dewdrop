@@ -2,10 +2,10 @@ import SwiftUI
 
 /// The content shown when an enforced reminder takes over the screen.
 ///
-/// Liquid Glass discipline: the desktop is dimmed by a plain scrim (content
-/// layer, no glass), and a single glass control panel floats above it holding
-/// the reminder and its actions. One dominant glass layer, content kept clean
-/// and legible.
+/// Liquid Glass discipline: the desktop is dimmed by a plain gradient scrim
+/// (content layer, no glass), and a single glass panel floats above it holding
+/// the reminder and its actions. One dominant glass layer; everything inside is
+/// clean, legible content. Restraint over decoration.
 struct BreakOverlayView: View {
     let reminder: Reminder
     let onDismiss: () -> Void
@@ -14,44 +14,60 @@ struct BreakOverlayView: View {
 
     var body: some View {
         ZStack {
-            // Content layer: dim scrim over the desktop. No glass here.
-            Color.black
-                .opacity(appeared ? GlassTokens.scrimOpacity : 0)
-                .ignoresSafeArea()
+            // Content layer: a soft vertical dim over the desktop. No glass.
+            LinearGradient(
+                colors: [.black.opacity(0.30), .black.opacity(0.48)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .opacity(appeared ? 1 : 0)
+            .ignoresSafeArea()
 
             // Control layer: the one glass panel.
-            VStack(spacing: 20) {
-                Image(systemName: reminder.kind.systemImage)
-                    .font(.system(size: 52, weight: .light))
+            VStack(spacing: 24) {
+                Image(systemName: reminder.systemImage)
+                    .font(.system(size: 60, weight: .thin))
                     .foregroundStyle(.tint)
+                    .symbolRenderingMode(.hierarchical)
 
-                VStack(spacing: 8) {
+                VStack(spacing: 10) {
                     Text(reminder.title)
-                        .font(.largeTitle.weight(.semibold))
+                        .font(.system(size: 30, weight: .semibold, design: .rounded))
                         .multilineTextAlignment(.center)
-                    Text(reminder.message)
-                        .font(.title3)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
+                    if !reminder.message.isEmpty {
+                        Text(reminder.message)
+                            .font(.title3)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
                 }
 
-                HStack(spacing: 12) {
+                HStack(spacing: 14) {
                     Button("Skip", action: onDismiss)
                         .keyboardShortcut(.cancelAction) // Esc
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.secondary)
+
                     Button("Done", action: onDismiss)
                         .keyboardShortcut(.defaultAction) // Return
                         .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
                 }
-                .controlSize(.large)
+                .padding(.top, 4)
             }
-            .padding(GlassTokens.panelPadding)
+            .padding(.horizontal, 56)
+            .padding(.vertical, 48)
             .frame(maxWidth: GlassTokens.panelMaxWidth)
             .glassEffect(.regular, in: .rect(cornerRadius: GlassTokens.panelCornerRadius))
-            .scaleEffect(appeared ? 1 : 0.96)
+            .shadow(color: .black.opacity(0.25), radius: 30, y: 12)
+            .scaleEffect(appeared ? 1 : 0.94)
             .opacity(appeared ? 1 : 0)
+            .offset(y: appeared ? 0 : 8)
         }
         .onAppear {
-            withAnimation(.easeOut(duration: GlassTokens.fade)) { appeared = true }
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.86)) {
+                appeared = true
+            }
         }
     }
 }

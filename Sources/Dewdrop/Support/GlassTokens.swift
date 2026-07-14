@@ -9,10 +9,10 @@ enum GlassTokens {
     static let panelPadding: CGFloat = 40
     /// Max width of the break overlay panel so it stays centered and calm on
     /// large displays rather than stretching edge to edge.
-    static let panelMaxWidth: CGFloat = 460
+    static let panelMaxWidth: CGFloat = 520
     /// Dim applied to the desktop behind the break overlay. Enough to focus
     /// attention without a jarring blackout.
-    static let scrimOpacity: Double = 0.35
+    static let scrimOpacity: Double = 0.4
     /// Standard fade duration for overlay appear/disappear.
     static let fade: Double = 0.35
 }

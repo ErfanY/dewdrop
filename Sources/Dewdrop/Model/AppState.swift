@@ -27,7 +27,7 @@ final class AppState {
     private(set) var snoozedUntil: Date?
 
     /// Mirror of the scheduler's next-fire clock, for countdown display.
-    private(set) var nextFireDates: [ReminderKind: Date] = [:]
+    private(set) var nextFireDates: [Reminder.ID: Date] = [:]
 
     /// Set by the app to present the main configuration window.
     @ObservationIgnored var showMainWindow: (() -> Void)?
@@ -107,26 +107,39 @@ final class AppState {
     }
 
     /// Snooze a single reminder by pushing its next fire out.
-    func snooze(_ kind: ReminderKind, for duration: TimeInterval) {
-        scheduler.arm(kind, interval: duration)
+    func snooze(_ id: Reminder.ID, for duration: TimeInterval) {
+        scheduler.arm(id, interval: duration)
     }
 
     func setNeverFullScreen(_ enabled: Bool) {
         settings.neverFullScreen = enabled
     }
 
-    func setEnabled(_ kind: ReminderKind, _ enabled: Bool) {
-        guard let index = settings.reminders.firstIndex(where: { $0.kind == kind }) else { return }
+    func setEnabled(_ id: Reminder.ID, _ enabled: Bool) {
+        guard let index = settings.reminders.firstIndex(where: { $0.id == id }) else { return }
         settings.reminders[index].isEnabled = enabled
     }
 
     /// Replace a reminder wholesale (used by the configuration UI).
     func update(_ reminder: Reminder) {
-        guard let index = settings.reminders.firstIndex(where: { $0.kind == reminder.kind }) else { return }
+        guard let index = settings.reminders.firstIndex(where: { $0.id == reminder.id }) else { return }
         settings.reminders[index] = reminder
     }
 
-    func nextFireDate(for kind: ReminderKind) -> Date? {
-        nextFireDates[kind]
+    /// Add a new blank reminder and return its id (for selecting it in the UI).
+    @discardableResult
+    func addReminder() -> Reminder.ID {
+        let reminder = Reminder.makeCustom()
+        settings.reminders.append(reminder)
+        return reminder.id
+    }
+
+    /// Remove a reminder.
+    func removeReminder(_ id: Reminder.ID) {
+        settings.reminders.removeAll { $0.id == id }
+    }
+
+    func nextFireDate(for id: Reminder.ID) -> Date? {
+        nextFireDates[id]
     }
 }

@@ -10,9 +10,11 @@ INFO_PLIST := Dewdrop-Info.plist
 INSTALL_DIR := /Applications
 
 RELEASE_BIN = $(shell swift build -c release --show-bin-path)/$(APP_NAME)
+APP_ICON := Resources/AppIcon.icns
+ICONSET := $(DIST_DIR)/AppIcon.iconset
 
 .DEFAULT_GOAL := build
-.PHONY: build release test clean dev bundle run install uninstall fmt help
+.PHONY: build release test clean dev bundle run install uninstall fmt icon help
 
 ## build: debug build
 build:
@@ -37,8 +39,17 @@ bundle: release
 	@mkdir -p "$(APP_BUNDLE)/Contents/Resources"
 	@cp "$(RELEASE_BIN)" "$(APP_BUNDLE)/Contents/MacOS/$(APP_NAME)"
 	@cp "$(INFO_PLIST)" "$(APP_BUNDLE)/Contents/Info.plist"
+	@if [ -f "$(APP_ICON)" ]; then cp "$(APP_ICON)" "$(APP_BUNDLE)/Contents/Resources/AppIcon.icns"; else echo "warning: $(APP_ICON) missing (run 'make icon')"; fi
 	@codesign --force --sign - --identifier "$(BUNDLE_ID)" "$(APP_BUNDLE)"
 	@echo "Bundled and ad-hoc signed $(APP_BUNDLE)"
+
+## icon: (re)generate the app icon (Resources/AppIcon.icns) from the generator
+icon:
+	@mkdir -p Resources
+	@rm -rf "$(ICONSET)"; mkdir -p "$(ICONSET)"
+	@swift scripts/generate_icon.swift "$(ICONSET)"
+	@iconutil -c icns "$(ICONSET)" -o "$(APP_ICON)"
+	@echo "Generated $(APP_ICON)"
 
 ## run: build the .app bundle and launch it (menu-bar app behaves correctly)
 run: bundle

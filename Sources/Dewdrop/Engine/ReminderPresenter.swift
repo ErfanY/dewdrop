@@ -21,6 +21,6 @@ protocol ReminderPresenter: AnyObject {
 final class ConsolePresenter: ReminderPresenter {
     func present(_ reminder: Reminder, style: InterruptionStyle) {
         let stamp = ISO8601DateFormatter().string(from: Date())
-        print("[\(stamp)] fire \(reminder.kind.rawValue) style=\(style.rawValue): \(reminder.title)")
+        print("[\(stamp)] fire style=\(style.rawValue): \(reminder.title)")
     }
 }
