@@ -30,7 +30,7 @@ final class AppState {
     @ObservationIgnored private var scheduler: ReminderScheduler!
 
     init(store: SettingsStore = SettingsStore(),
-         presenter: ReminderPresenter = ConsolePresenter()) {
+         presenter: ReminderPresenter = SystemPresenter()) {
         self.store = store
         self.presenter = presenter
         self.settings = store.load()
