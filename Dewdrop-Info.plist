@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key>
+    <string>Dewdrop</string>
+    <key>CFBundleDisplayName</key>
+    <string>Dewdrop</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.erfan.dewdrop</string>
+    <key>CFBundleExecutable</key>
+    <string>Dewdrop</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleShortVersionString</key>
+    <string>0.1.0</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>26.0</string>
+    <key>LSApplicationCategoryType</key>
+    <string>public.app-category.healthcare-fitness</string>
+    <key>NSPrincipalClass</key>
+    <string>NSApplication</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <!-- Dock presence is controlled at runtime (activation policy), so no
+         LSUIElement here: the app shows a Dock icon while the main window is
+         open and retreats to the menu bar when it closes. -->
+</dict>
+</plist>

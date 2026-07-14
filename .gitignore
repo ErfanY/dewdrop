@@ -1,0 +1,15 @@
+# Swift Package Manager
+.build/
+.swiftpm/
+Package.resolved
+
+# Build artifacts / distribution
+dist/
+*.app
+
+# Xcode (in case a project is generated later)
+*.xcodeproj/
+DerivedData/
+
+# macOS
+.DS_Store
