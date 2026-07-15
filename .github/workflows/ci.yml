@@ -1,0 +1,21 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    # Dewdrop requires the macOS 26 (Tahoe) SDK. This needs a runner image
+    # that ships Xcode 26+; adjust the label if GitHub's default lags behind.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tooling
+        run: |
+          swift --version
+          xcodebuild -version || true
+      - name: Build
+        run: make build
