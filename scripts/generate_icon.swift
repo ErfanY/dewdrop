@@ -1,6 +1,10 @@
 // Generates Dewdrop's app icon as a .iconset of PNGs.
 // Usage: swift scripts/generate_icon.swift <output.iconset-dir>
-// A minimal droplet glyph on a blue gradient squircle.
+//
+// A glossy water droplet on a blue gradient squircle: diagonal background
+// gradient with a soft top-left glow, a hand-built teardrop filled with a
+// glass-like vertical gradient, a specular highlight, a soft cast shadow, and a
+// thin light rim. Minimal but dimensional.
 
 import AppKit
 
@@ -12,19 +16,32 @@ guard args.count == 2 else {
 let outDir = args[1]
 try? FileManager.default.createDirectory(atPath: outDir, withIntermediateDirectories: true)
 
-// White-tinted droplet image at a given point size.
-func whiteDroplet(pointSize: CGFloat) -> NSImage? {
-    let config = NSImage.SymbolConfiguration(pointSize: pointSize, weight: .regular)
-    guard let base = NSImage(systemSymbolName: "drop.fill", accessibilityDescription: nil)?
-        .withSymbolConfiguration(config) else { return nil }
-    let size = base.size
-    let img = NSImage(size: size)
-    img.lockFocus()
-    base.draw(in: NSRect(origin: .zero, size: size))
-    NSColor.white.set()
-    NSRect(origin: .zero, size: size).fill(using: .sourceAtop)
-    img.unlockFocus()
-    return img
+func rgb(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ a: CGFloat = 1) -> NSColor {
+    NSColor(calibratedRed: r, green: g, blue: b, alpha: a)
+}
+
+/// A teardrop path inside `box`: pointed at top, round bulb at the bottom.
+func teardrop(in box: NSRect) -> NSBezierPath {
+    let cx = box.midX
+    let r = box.width * 0.40
+    let byc = box.minY + r            // bulb center
+    let tip = NSPoint(x: cx, y: box.maxY)
+    let h = box.maxY - byc            // height of the pointed section
+    let left = NSPoint(x: cx - r, y: byc)
+
+    let p = NSBezierPath()
+    p.move(to: tip)
+    p.curve(to: left,
+            controlPoint1: NSPoint(x: cx - r * 0.16, y: byc + h * 0.55),
+            controlPoint2: NSPoint(x: cx - r * 1.02, y: byc + h * 0.30))
+    // Bottom bulb: left (180°) through bottom (270°) to right (360°).
+    p.appendArc(withCenter: NSPoint(x: cx, y: byc), radius: r,
+                startAngle: 180, endAngle: 360, clockwise: false)
+    p.curve(to: tip,
+            controlPoint1: NSPoint(x: cx + r * 1.02, y: byc + h * 0.30),
+            controlPoint2: NSPoint(x: cx + r * 0.16, y: byc + h * 0.55))
+    p.close()
+    return p
 }
 
 func makeIconPNG(pixels: Int) -> Data {
@@ -38,29 +55,72 @@ func makeIconPNG(pixels: Int) -> Data {
     NSGraphicsContext.current = ctx
 
     let size = CGFloat(pixels)
-    let inset = size * 0.085
-    let rect = NSRect(x: inset, y: inset, width: size - 2 * inset, height: size - 2 * inset)
-    let radius = rect.width * 0.2237 // macOS squircle-ish
-    let path = NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius)
 
-    let bottom = NSColor(calibratedRed: 0.04, green: 0.52, blue: 1.0, alpha: 1.0)
-    let top = NSColor(calibratedRed: 0.36, green: 0.80, blue: 0.99, alpha: 1.0)
-    let gradient = NSGradient(starting: bottom, ending: top)!
-    gradient.draw(in: path, angle: 90)
+    // --- Background squircle -------------------------------------------------
+    let inset = size * 0.075
+    let bgRect = NSRect(x: inset, y: inset, width: size - 2 * inset, height: size - 2 * inset)
+    let radius = bgRect.width * 0.2237
+    let bg = NSBezierPath(roundedRect: bgRect, xRadius: radius, yRadius: radius)
 
-    if let droplet = whiteDroplet(pointSize: size * 0.52) {
-        let d = droplet.size
-        let scale = min((size * 0.52) / d.width, (size * 0.52) / d.height)
-        let w = d.width * scale, h = d.height * scale
-        let dr = NSRect(x: (size - w) / 2, y: (size - h) / 2, width: w, height: h)
-        droplet.draw(in: dr, from: .zero, operation: .sourceOver, fraction: 0.96)
-    }
+    let bgGradient = NSGradient(colors: [
+        rgb(0.02, 0.30, 0.86),   // deep blue (bottom)
+        rgb(0.10, 0.55, 0.98),   // mid
+        rgb(0.30, 0.80, 1.00),   // bright cyan (top)
+    ], atLocations: [0.0, 0.55, 1.0], colorSpace: .deviceRGB)!
+    bgGradient.draw(in: bg, angle: 62)
+
+    // Soft top-left glow for depth.
+    NSGraphicsContext.saveGraphicsState()
+    bg.addClip()
+    let glow = NSGradient(colors: [rgb(1, 1, 1, 0.35), rgb(1, 1, 1, 0)])!
+    let glowRect = NSRect(x: bgRect.minX, y: bgRect.midY, width: bgRect.width, height: bgRect.height * 0.7)
+    glow.draw(in: NSBezierPath(ovalIn: glowRect), relativeCenterPosition: NSPoint(x: -0.35, y: 0.35))
+    NSGraphicsContext.restoreGraphicsState()
+
+    // --- Droplet -------------------------------------------------------------
+    let dropW = size * 0.44
+    let dropH = size * 0.56
+    let box = NSRect(x: (size - dropW) / 2, y: (size - dropH) / 2 * 0.92, width: dropW, height: dropH)
+    let drop = teardrop(in: box)
+
+    // Soft cast shadow.
+    NSGraphicsContext.saveGraphicsState()
+    let shadow = NSShadow()
+    shadow.shadowColor = rgb(0.0, 0.12, 0.35, 0.45)
+    shadow.shadowBlurRadius = size * 0.035
+    shadow.shadowOffset = NSSize(width: 0, height: -size * 0.016)
+    shadow.set()
+    rgb(0.85, 0.93, 1.0).setFill()
+    drop.fill()
+    NSGraphicsContext.restoreGraphicsState()
+
+    // Glassy gradient fill + specular highlight, clipped to the droplet.
+    NSGraphicsContext.saveGraphicsState()
+    drop.addClip()
+    let dropGradient = NSGradient(colors: [
+        rgb(0.62, 0.84, 1.00),   // soft blue (bottom)
+        rgb(0.90, 0.97, 1.00),   // near white (upper)
+        rgb(1.00, 1.00, 1.00),   // white (tip)
+    ], atLocations: [0.0, 0.72, 1.0], colorSpace: .deviceRGB)!
+    dropGradient.draw(in: box, angle: 90)
+
+    let highlight = NSGradient(colors: [rgb(1, 1, 1, 0.9), rgb(1, 1, 1, 0)])!
+    let hlRect = NSRect(x: box.minX + box.width * 0.22,
+                        y: box.minY + box.height * 0.42,
+                        width: box.width * 0.42,
+                        height: box.height * 0.34)
+    highlight.draw(in: NSBezierPath(ovalIn: hlRect), relativeCenterPosition: NSPoint(x: 0, y: 0.1))
+    NSGraphicsContext.restoreGraphicsState()
+
+    // Thin light rim.
+    drop.lineWidth = size * 0.006
+    rgb(1, 1, 1, 0.55).setStroke()
+    drop.stroke()
 
     NSGraphicsContext.restoreGraphicsState()
     return rep.representation(using: .png, properties: [:])!
 }
 
-// (filename, pixel size) pairs for a standard macOS iconset.
 let entries: [(String, Int)] = [
     ("icon_16x16.png", 16), ("icon_16x16@2x.png", 32),
     ("icon_32x32.png", 32), ("icon_32x32@2x.png", 64),
